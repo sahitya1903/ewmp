@@ -2,7 +2,7 @@ import LeaveRequest from "../models/LeaveRequest.js";
 import Attendance from "../models/Attendance.js";
 import DailyWorkUpdate from "../models/DailyWorkUpdate.js";
 import User from "../models/User.js";
-import { getHolidaySet, isWorkingDay } from "../lib/workingDays.js";
+import { getHolidaySet, getWeeklyOff, isWorkingDay } from "../lib/workingDays.js";
 import { assignPaidStatusForDates, getLeaveBalance } from "../lib/leavePolicy.js";
 import { startOfDay, eachDate, isValidDate } from "../lib/dates.js";
 import { notify } from "../lib/notify.js";
@@ -85,7 +85,8 @@ export async function reviewLeaveRequest(req, res) {
   if (status === "Approved") {
     const allDates = eachDate(leaveRequest.fromDate, leaveRequest.toDate);
     const holidaySet = await getHolidaySet(allDates[0], new Date(allDates[allDates.length - 1].getTime() + 86400000));
-    const workingDates = allDates.filter((date) => isWorkingDay(date, holidaySet));
+    const weeklyOff = await getWeeklyOff(leaveRequest.user);
+    const workingDates = allDates.filter((date) => isWorkingDay(date, holidaySet, weeklyOff));
 
     const assignments = await assignPaidStatusForDates(leaveRequest.user, workingDates);
 

@@ -73,10 +73,11 @@ export async function me(req, res) {
   // marks everyone else Present — so mark today's attendance for them here,
   // the first time they check their session each day. Skips weekly offs and
   // holidays, and never overrides an existing Absent/Leave record.
+  const profile = await EmployeeProfile.findOne({ user: user._id }).select("joiningDate weeklyOff");
   if (baseType === "management") {
     const day = startOfDay();
     const holidaySet = await getHolidaySet(day, new Date(day.getTime() + 86400000));
-    if (isWorkingDay(day, holidaySet)) {
+    if (isWorkingDay(day, holidaySet, profile?.weeklyOff)) {
       await Attendance.findOneAndUpdate(
         { user: user._id, date: day },
         { $setOnInsert: { status: "Present", markedBy: user._id } },
@@ -85,8 +86,15 @@ export async function me(req, res) {
     }
   }
 
-  const profile = await EmployeeProfile.findOne({ user: user._id }).select("joiningDate");
-  res.json({ user: { ...user.toObject(), category, baseType, joiningDate: profile?.joiningDate ?? null } });
+  res.json({
+    user: {
+      ...user.toObject(),
+      category,
+      baseType,
+      joiningDate: profile?.joiningDate ?? null,
+      weeklyOff: profile?.weeklyOff ?? 1,
+    },
+  });
 }
 
 export function logout(req, res) {

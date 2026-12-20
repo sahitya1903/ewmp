@@ -38,11 +38,21 @@ const ENTRY_STYLES = {
 };
 
 const WEEKLY_OFF_ENTRY = { type: "weeklyOff", label: "Weekly Off" };
-const WEEKLY_OFF_DAY = 1; // Monday — matches backend/src/lib/workingDays.js's isWeeklyOff
 
-export default function MonthCalendar({ year, month, onPrev, onNext, entriesByDate = {}, legend }) {
+// weeklyOffDay is the viewed person's day off (0 = Sunday … 6 = Saturday, same
+// as the backend's EmployeeProfile.weeklyOff); leave it null for a calendar that
+// isn't about one person, so no weekday is shaded.
+export default function MonthCalendar({
+  year,
+  month,
+  onPrev,
+  onNext,
+  entriesByDate = {},
+  legend,
+  weeklyOffDay = null,
+}) {
   const weeks = buildMonthGrid(year, month);
-  const fullLegend = legend ? [...legend, WEEKLY_OFF_ENTRY] : legend;
+  const fullLegend = legend && weeklyOffDay !== null ? [...legend, WEEKLY_OFF_ENTRY] : legend;
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -79,7 +89,8 @@ export default function MonthCalendar({ year, month, onPrev, onNext, entriesByDa
           week.map((day, di) => {
             if (day === null) return <div key={`${wi}-${di}`} />;
             const key = dateKey(year, month, day);
-            const isWeeklyOff = new Date(Date.UTC(year, month - 1, day)).getUTCDay() === WEEKLY_OFF_DAY;
+            const isWeeklyOff =
+              weeklyOffDay !== null && new Date(Date.UTC(year, month - 1, day)).getUTCDay() === weeklyOffDay;
             const entry = entriesByDate[key] ?? (isWeeklyOff ? WEEKLY_OFF_ENTRY : undefined);
             return (
               <div

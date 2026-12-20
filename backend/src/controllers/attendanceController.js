@@ -2,7 +2,7 @@ import Attendance from "../models/Attendance.js";
 import DailyWorkUpdate from "../models/DailyWorkUpdate.js";
 import { isManagementRole } from "../lib/roleCategory.js";
 import { startOfDay, isValidDate } from "../lib/dates.js";
-import { getHolidaySet, isWorkingDay } from "../lib/workingDays.js";
+import { getHolidaySet, getWeeklyOff, isWorkingDay } from "../lib/workingDays.js";
 
 export async function markAttendance(req, res) {
   const { userId, date, status } = req.body;
@@ -24,7 +24,7 @@ export async function markAttendance(req, res) {
   }
 
   const holidaySet = await getHolidaySet(day, new Date(day.getTime() + 86400000));
-  if (!isWorkingDay(day, holidaySet)) {
+  if (!isWorkingDay(day, holidaySet, await getWeeklyOff(userId))) {
     return res.status(400).json({ error: "That date is a weekly off or holiday — attendance isn't tracked for it" });
   }
 

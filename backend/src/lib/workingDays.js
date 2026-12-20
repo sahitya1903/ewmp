@@ -1,10 +1,18 @@
 import Holiday from "../models/Holiday.js";
+import EmployeeProfile from "../models/EmployeeProfile.js";
 
-// The company's only weekly off is Monday — everything else (including
-// Saturday/Sunday) is a working day unless it's a declared Holiday.
-export function isWeeklyOff(date) {
-  const day = date.getUTCDay();
-  return day === 1;
+// Monday, unless an employee's profile says otherwise.
+export const DEFAULT_WEEKLY_OFF = 1;
+
+// Each employee has their own weekly off (0 = Sunday … 6 = Saturday) — every
+// other day is a working day unless it's a declared Holiday.
+export function isWeeklyOff(date, weeklyOff = DEFAULT_WEEKLY_OFF) {
+  return date.getUTCDay() === weeklyOff;
+}
+
+export async function getWeeklyOff(userId) {
+  const profile = await EmployeeProfile.findOne({ user: userId }).select("weeklyOff");
+  return profile?.weeklyOff ?? DEFAULT_WEEKLY_OFF;
 }
 
 function dateKey(date) {
@@ -16,8 +24,8 @@ export async function getHolidaySet(start, end) {
   return new Set(holidays.map((h) => dateKey(h.date)));
 }
 
-export function isWorkingDay(date, holidaySet) {
-  return !isWeeklyOff(date) && !holidaySet.has(dateKey(date));
+export function isWorkingDay(date, holidaySet, weeklyOff = DEFAULT_WEEKLY_OFF) {
+  return !isWeeklyOff(date, weeklyOff) && !holidaySet.has(dateKey(date));
 }
 
 export function getDaysInMonth(year, month) {

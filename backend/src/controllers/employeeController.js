@@ -29,6 +29,20 @@ async function generateEmployeeId(role) {
   return `${prefix}${String(maxNum + 1).padStart(3, "0")}`;
 }
 
+function parseWeeklyOff(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? n : null;
+}
+
+function parseNonNegative(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function currentYearKey() {
+  return String(new Date().getUTCFullYear());
+}
+
 function toDTO(user, profile) {
   return {
     id: user._id,
@@ -40,6 +54,10 @@ function toDTO(user, profile) {
     phone: profile?.phone ?? null,
     monthlySalary: profile?.monthlySalary ?? null,
     joiningDate: profile?.joiningDate ?? null,
+    weeklyOff: profile?.weeklyOff ?? 1,
+    paidLeaveEligible: profile?.paidLeaveEligible ?? true,
+    paidLeaveQuota: profile?.paidLeaveQuota ?? 21,
+    paidLeaveUsed: profile?.paidLeaveManualUsed?.get(currentYearKey()) ?? 0,
   };
 }
 
@@ -54,7 +72,7 @@ export async function listEmployees(req, res) {
 }
 
 export async function createEmployee(req, res) {
-  const { name, email, password, role, phone, monthlySalary, joiningDate } = req.body;
+  const { name, email, password, role, phone, monthlySalary, joiningDate, weeklyOff, paidLeaveQuota, paidLeaveEligible } = req.body;
 
   if (!name || !email || !password || !role || !phone || monthlySalary == null || !joiningDate) {
     return res.status(400).json({ error: "All fields are required" });
@@ -64,6 +82,12 @@ export async function createEmployee(req, res) {
   }
   if (password.length < 8) {
     return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+  if (weeklyOff !== undefined && parseWeeklyOff(weeklyOff) === null) {
+    return res.status(400).json({ error: "Weekly off must be a day of the week" });
+  }
+  if (paidLeaveQuota !== undefined && parseNonNegative(paidLeaveQuota) === null) {
+    return res.status(400).json({ error: "Paid leave quota must be a non-negative number" });
   }
 
   try {
@@ -81,6 +105,9 @@ export async function createEmployee(req, res) {
       phone,
       monthlySalary,
       joiningDate: new Date(joiningDate),
+      ...(weeklyOff !== undefined && { weeklyOff: parseWeeklyOff(weeklyOff) }),
+      ...(paidLeaveQuota !== undefined && { paidLeaveQuota: parseNonNegative(paidLeaveQuota) }),
+      ...(paidLeaveEligible !== undefined && { paidLeaveEligible: Boolean(paidLeaveEligible) }),
     });
 
     res.status(201).json({ employee: toDTO(user, profile) });
@@ -96,7 +123,20 @@ export async function createEmployee(req, res) {
 
 export async function updateEmployee(req, res) {
   const { id } = req.params;
-  const { name, email, role, isActive, phone, monthlySalary, joiningDate, password } = req.body;
+  const {
+    name,
+    email,
+    role,
+    isActive,
+    phone,
+    monthlySalary,
+    joiningDate,
+    password,
+    weeklyOff,
+    paidLeaveQuota,
+    paidLeaveUsed,
+    paidLeaveEligible,
+  } = req.body;
 
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ error: "Employee not found" });
@@ -106,6 +146,15 @@ export async function updateEmployee(req, res) {
   }
   if (password && password.length < 8) {
     return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+  if (weeklyOff !== undefined && parseWeeklyOff(weeklyOff) === null) {
+    return res.status(400).json({ error: "Weekly off must be a day of the week" });
+  }
+  if (paidLeaveQuota !== undefined && parseNonNegative(paidLeaveQuota) === null) {
+    return res.status(400).json({ error: "Paid leave quota must be a non-negative number" });
+  }
+  if (paidLeaveUsed !== undefined && parseNonNegative(paidLeaveUsed) === null) {
+    return res.status(400).json({ error: "Paid leave used must be a non-negative number" });
   }
 
   if (name !== undefined) user.name = name;
@@ -128,6 +177,12 @@ export async function updateEmployee(req, res) {
   if (phone !== undefined) profileUpdate.phone = phone;
   if (monthlySalary !== undefined) profileUpdate.monthlySalary = monthlySalary;
   if (joiningDate !== undefined) profileUpdate.joiningDate = new Date(joiningDate);
+  if (weeklyOff !== undefined) profileUpdate.weeklyOff = parseWeeklyOff(weeklyOff);
+  if (paidLeaveQuota !== undefined) profileUpdate.paidLeaveQuota = parseNonNegative(paidLeaveQuota);
+  if (paidLeaveEligible !== undefined) profileUpdate.paidLeaveEligible = Boolean(paidLeaveEligible);
+  if (paidLeaveUsed !== undefined) {
+    profileUpdate[`paidLeaveManualUsed.${currentYearKey()}`] = parseNonNegative(paidLeaveUsed);
+  }
 
   const profile = await EmployeeProfile.findOneAndUpdate({ user: user._id }, profileUpdate, {
     returnDocument: "after",

@@ -50,7 +50,7 @@ export async function computeSalaryForUser(userId, month, year) {
     const recordedDateKeys = new Set(records.map((r) => r.date.toISOString().slice(0, 10)));
     const cursor = new Date(joiningClamp);
     while (cursor < pastRangeEnd) {
-      if (isWorkingDay(cursor, holidaySet) && !recordedDateKeys.has(cursor.toISOString().slice(0, 10))) {
+      if (isWorkingDay(cursor, holidaySet, profile.weeklyOff) && !recordedDateKeys.has(cursor.toISOString().slice(0, 10))) {
         implicitAbsentDates.push(new Date(cursor));
       }
       cursor.setUTCDate(cursor.getUTCDate() + 1);

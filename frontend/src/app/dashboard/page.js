@@ -43,6 +43,13 @@ function EmployeeDashboard() {
   const [leaveLoading, setLeaveLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [leaveBalance, setLeaveBalance] = useState(null);
+  const [weeklyOff, setWeeklyOff] = useState(null);
+
+  useEffect(() => {
+    apiFetch("/auth/me")
+      .then((data) => setWeeklyOff(data.user.weeklyOff ?? null))
+      .catch(() => setWeeklyOff(null));
+  }, []);
 
   const [formOpen, setFormOpen] = useState(false);
   const [fromDate, setFromDate] = useState("");
@@ -392,6 +399,7 @@ function EmployeeDashboard() {
                 onPrev={prevMonth}
                 onNext={nextMonth}
                 entriesByDate={entriesByDate}
+                weeklyOffDay={weeklyOff}
                 legend={[
                   { type: "holiday", label: "Holiday" },
                   ...(canUse("notices") ? [{ type: "notice", label: "Notice / Meeting" }] : []),

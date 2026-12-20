@@ -5,6 +5,8 @@ import { apiFetch } from "@/lib/api";
 import { formatDateDMY } from "@/lib/format";
 import { ROLE_LABELS } from "@/lib/roles";
 
+const WEEKDAY_OPTIONS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 function emptyForm(defaultRole) {
   return {
     name: "",
@@ -14,6 +16,10 @@ function emptyForm(defaultRole) {
     phone: "",
     monthlySalary: "",
     joiningDate: "",
+    weeklyOff: "1",
+    paidLeaveEligible: true,
+    paidLeaveQuota: "21",
+    paidLeaveUsed: "0",
   };
 }
 
@@ -69,6 +75,10 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
       phone: person.phone ?? "",
       monthlySalary: person.monthlySalary != null ? String(person.monthlySalary) : "",
       joiningDate: person.joiningDate ? person.joiningDate.slice(0, 10) : "",
+      weeklyOff: String(person.weeklyOff ?? 1),
+      paidLeaveEligible: person.paidLeaveEligible ?? true,
+      paidLeaveQuota: String(person.paidLeaveQuota ?? 21),
+      paidLeaveUsed: String(person.paidLeaveUsed ?? 0),
     });
     setFormError("");
     setFormOpen(true);
@@ -91,7 +101,11 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
       phone: form.phone,
       monthlySalary: Number(form.monthlySalary),
       joiningDate: form.joiningDate,
+      weeklyOff: Number(form.weeklyOff),
+      paidLeaveEligible: form.paidLeaveEligible,
+      paidLeaveQuota: Number(form.paidLeaveQuota),
     };
+    if (editing) payload.paidLeaveUsed = Number(form.paidLeaveUsed);
     if (form.password) payload.password = form.password;
 
     try {
@@ -151,6 +165,7 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
                 <th className="px-4 py-2 font-medium">Phone</th>
                 <th className="px-4 py-2 font-medium">Monthly salary</th>
                 <th className="px-4 py-2 font-medium">Joining date</th>
+                <th className="px-4 py-2 font-medium">Weekly off</th>
                 <th className="px-4 py-2 font-medium">Paid leave left</th>
                 <th className="px-4 py-2 font-medium">Status</th>
                 <th className="px-4 py-2"></th>
@@ -170,10 +185,13 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
                   <td className="px-4 py-2">
                     {person.joiningDate ? formatDateDMY(person.joiningDate) : "—"}
                   </td>
+                  <td className="px-4 py-2">{WEEKDAY_OPTIONS[person.weeklyOff ?? 1]}</td>
                   <td className="px-4 py-2">
-                    {balancesByUserId[person.id]
-                      ? `${balancesByUserId[person.id].remaining} / ${balancesByUserId[person.id].quota}`
-                      : "—"}
+                    {!person.paidLeaveEligible
+                      ? "Not eligible"
+                      : balancesByUserId[person.id]
+                        ? `${balancesByUserId[person.id].remaining} / ${balancesByUserId[person.id].quota}`
+                        : "—"}
                   </td>
                   <td className="px-4 py-2">{person.isActive ? "Active" : "Inactive"}</td>
                   <td className="px-4 py-2 text-right whitespace-nowrap">
@@ -188,7 +206,7 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
               ))}
               {people.length === 0 && (
                 <tr>
-                  <td colSpan={roleOptions.length > 1 ? 10 : 9} className="px-4 py-6 text-center text-slate-500">
+                  <td colSpan={roleOptions.length > 1 ? 11 : 10} className="px-4 py-6 text-center text-slate-500">
                     None yet.
                   </td>
                 </tr>
@@ -286,7 +304,7 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">Joining date</label>
                 <input
                   type="date"
@@ -296,6 +314,62 @@ export default function PeopleManager({ heading, addButtonLabel, roleOptions, fi
                   className="w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900"
                 />
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Weekly off</label>
+                <select
+                  required
+                  value={form.weeklyOff}
+                  onChange={(e) => setForm({ ...form, weeklyOff: e.target.value })}
+                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                >
+                  {WEEKDAY_OPTIONS.map((day, i) => (
+                    <option key={day} value={i}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.paidLeaveEligible}
+                    onChange={(e) => setForm({ ...form, paidLeaveEligible: e.target.checked })}
+                  />
+                  Eligible for paid leave (if unchecked, all leave is unpaid)
+                </label>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Paid leave per year</label>
+                <input
+                  type="number"
+                  required
+                  disabled={!form.paidLeaveEligible}
+                  min="0"
+                  value={form.paidLeaveQuota}
+                  onChange={(e) => setForm({ ...form, paidLeaveQuota: e.target.value })}
+                  className="w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                />
+              </div>
+
+              {editing && form.paidLeaveEligible && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Paid leave used this year
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={form.paidLeaveUsed}
+                    onChange={(e) => setForm({ ...form, paidLeaveUsed: e.target.value })}
+                    className="w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  />
+                </div>
+              )}
             </div>
 
             {formError && <p className="mt-3 text-sm text-red-600">{formError}</p>}
