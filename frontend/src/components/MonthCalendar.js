@@ -34,7 +34,7 @@ const ENTRY_STYLES = {
   present: "border-emerald-300 bg-emerald-50 text-emerald-800",
   absent: "border-red-300 bg-red-50 text-red-800",
   notice: "border-violet-300 bg-violet-50 text-violet-800",
-  weeklyOff: "border-slate-300 bg-slate-100 text-slate-600",
+  weeklyOff: "border-slate-500 bg-slate-400 text-slate-900",
 };
 
 const WEEKLY_OFF_ENTRY = { type: "weeklyOff", label: "Weekly Off" };
