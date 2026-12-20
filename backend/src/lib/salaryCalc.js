@@ -79,11 +79,18 @@ export async function computeSalaryForUser(userId, month, year) {
   const workingDays = presentDays + paidLeaveDays + unpaidLeaveDays + absentDays;
 
   const dailySalary = daysInMonth > 0 ? profile.monthlySalary / daysInMonth : 0;
+
+  // Month-to-date: only days that have already passed are paid for, so a month
+  // still in progress shows what's earned so far and grows by a day each day. A
+  // finished month covers every day, and a future month none.
+  const daysElapsed = Math.min(Math.max(Math.round((pastRangeEnd - start) / 86400000), 0), daysInMonth);
+  const unpaidLeaveElapsed = leaveRecords.filter((r) => !r.paidLeave && r.date < pastRangeEnd).length;
+
   // Weekly offs and holidays are paid, same as a present day; an absence, leave
-  // beyond the monthly paid-leave quota, or any day before the employee joined
-  // is deducted.
-  const unpaidDays = absentDays + unpaidLeaveDays + preJoiningDays;
-  const salaryPayable = dailySalary * Math.max(daysInMonth - unpaidDays, 0);
+  // beyond the paid-leave balance, or any day before the employee joined is
+  // deducted.
+  const paidDays = daysElapsed - preJoiningDays - explicitAbsentDays - implicitAbsentDates.length - unpaidLeaveElapsed;
+  const salaryPayable = dailySalary * Math.max(paidDays, 0);
 
   const salary = await Salary.findOneAndUpdate(
     { user: userId, month, year },

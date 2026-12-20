@@ -6,14 +6,18 @@ import { startOfDay, isValidDate } from "../lib/dates.js";
 import { getHolidaySet, getWeeklyOff, isWorkingDay } from "../lib/workingDays.js";
 
 export async function markAttendance(req, res) {
-  const { userId, date, status } = req.body;
+  const { userId, date, status: requestedStatus } = req.body;
 
-  if (!userId || !date || !status) {
+  if (!userId || !date || !requestedStatus) {
     return res.status(400).json({ error: "userId, date, and status are required" });
   }
-  if (!["Present", "Absent", "WeekOff"].includes(status)) {
-    return res.status(400).json({ error: "status must be Present, Absent or WeekOff" });
+  if (!["Present", "Absent", "WeekOff", "PaidLeave"].includes(requestedStatus)) {
+    return res.status(400).json({ error: "status must be Present, Absent, WeekOff or PaidLeave" });
   }
+  // "PaidLeave" is stored as a Leave record flagged paid, so it flows through the
+  // same balance and salary logic as approved paid leave.
+  const isPaidLeave = requestedStatus === "PaidLeave";
+  const status = isPaidLeave ? "Leave" : requestedStatus;
 
   if (!isValidDate(date)) {
     return res.status(400).json({ error: "date must be a valid date" });
@@ -28,19 +32,24 @@ export async function markAttendance(req, res) {
   // Someone can work on their usual day off (Present) and take a different day
   // off instead (WeekOff), so both are allowed on any date; Absent makes no
   // sense on a weekly off or holiday.
-  if (status === "Absent" && !isWorkingDay(day, holidaySet, await getWeeklyOff(userId))) {
-    return res.status(400).json({ error: "That date is a weekly off or holiday — it can't be marked Absent" });
+  if ((status === "Absent" || isPaidLeave) && !isWorkingDay(day, holidaySet, await getWeeklyOff(userId))) {
+    return res.status(400).json({
+      error: `That date is a weekly off or holiday — it can't be marked ${isPaidLeave ? "Paid Leave" : "Absent"}`,
+    });
   }
 
   const attendance = await Attendance.findOneAndUpdate(
     { user: userId, date: day },
-    { $set: { status, markedBy: req.user.sub }, $unset: { leaveRequest: "" } },
+    {
+      $set: { status, markedBy: req.user.sub, ...(isPaidLeave && { paidLeave: true }) },
+      $unset: { leaveRequest: "" },
+    },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 
   // Marking someone Absent or on their week off contradicts any work update they
   // already submitted for that day — clear it so the day doesn't show both.
-  if (status === "Absent" || status === "WeekOff") {
+  if (status === "Absent" || status === "WeekOff" || status === "Leave") {
     await DailyWorkUpdate.deleteOne({ user: userId, date: day });
   }
 

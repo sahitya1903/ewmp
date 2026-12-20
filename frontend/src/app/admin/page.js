@@ -86,6 +86,7 @@ function AttendanceForm({ employees, userId, setUserId, onMarked }) {
             <option value="Present">Present</option>
             <option value="Absent">Absent</option>
             <option value="WeekOff">Week Off</option>
+            <option value="PaidLeave">Paid Leave</option>
           </select>
         </div>
       </div>
