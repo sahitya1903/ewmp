@@ -58,8 +58,9 @@ export async function submitUpdate(req, res) {
   }
 
   const existingAttendance = await Attendance.findOne({ user: req.user.sub, date: startOfDay() });
-  if (existingAttendance && ["Absent", "Leave"].includes(existingAttendance.status)) {
-    return res.status(400).json({ error: `You're marked ${existingAttendance.status} today, so an update can't be submitted` });
+  if (existingAttendance && ["Absent", "Leave", "WeekOff"].includes(existingAttendance.status)) {
+    const label = existingAttendance.status === "WeekOff" ? "on your week off" : existingAttendance.status;
+    return res.status(400).json({ error: `You're marked ${label} today, so an update can't be submitted` });
   }
 
   if (slot === "end") {

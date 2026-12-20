@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { currency } from "@/lib/format";
 import SalaryPaymentDialog from "@/components/SalaryPaymentDialog";
+import EmployeeCalendar from "@/components/EmployeeCalendar";
 
 export default function SalaryTable({ salaries, canEditCredited = false, onChanged }) {
   const [dialogSalary, setDialogSalary] = useState(null);
+  const [calendarSalary, setCalendarSalary] = useState(null);
 
   function handleCredited() {
     setDialogSalary(null);
@@ -36,6 +38,12 @@ export default function SalaryTable({ salaries, canEditCredited = false, onChang
               <tr key={s.id} className="border-t border-slate-100">
                 <td className="px-4 py-2">
                   {s.user.name} <span className="text-slate-400">({s.user.employeeId})</span>
+                  <button
+                    onClick={() => setCalendarSalary(s)}
+                    className="ml-2 text-xs text-slate-500 underline hover:text-slate-700"
+                  >
+                    Calendar
+                  </button>
                 </td>
                 <td className="px-4 py-2">{s.workingDays}</td>
                 <td className="px-4 py-2">{s.presentDays}</td>
@@ -82,6 +90,26 @@ export default function SalaryTable({ salaries, canEditCredited = false, onChang
           </tbody>
         </table>
       </div>
+
+      {calendarSalary && (
+        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/30 p-4">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="mb-3 flex items-start justify-between">
+              <h2 className="text-base font-semibold text-slate-900">
+                {calendarSalary.user.name}
+                <span className="ml-1 text-sm font-normal text-slate-400">({calendarSalary.user.employeeId})</span>
+              </h2>
+              <button onClick={() => setCalendarSalary(null)} className="text-sm text-slate-600">
+                Close
+              </button>
+            </div>
+            <EmployeeCalendar
+              userId={calendarSalary.user.id}
+              initialMonth={{ year: calendarSalary.year, month: calendarSalary.month }}
+            />
+          </div>
+        </div>
+      )}
 
       {dialogSalary && (
         <SalaryPaymentDialog salary={dialogSalary} onClose={() => setDialogSalary(null)} onCredited={handleCredited} />

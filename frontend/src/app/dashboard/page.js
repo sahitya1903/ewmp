@@ -8,7 +8,7 @@ import NoticeBoard from "@/components/NoticeBoard";
 import MyFollowUps from "@/components/MyFollowUps";
 import StatTile from "@/components/StatTile";
 import { apiFetch } from "@/lib/api";
-import { currency, formatDateDMY, MONTH_NAMES } from "@/lib/format";
+import { formatDateDMY, MONTH_NAMES } from "@/lib/format";
 import { thisMonth, addMonths, today } from "@/lib/month";
 import { useSalaries } from "@/lib/useSalaries";
 import { MODULE_KEYS } from "@/lib/modules";
@@ -19,7 +19,8 @@ const STATUS_STYLES = {
   Rejected: "bg-red-50 text-red-800 border-red-300",
 };
 
-const ATTENDANCE_TYPE = { Present: "present", Absent: "absent", Leave: "leave" };
+const ATTENDANCE_TYPE = { Present: "present", Absent: "absent", Leave: "leave", WeekOff: "weeklyOff" };
+const ATTENDANCE_LABEL = { WeekOff: "Weekly Off" };
 
 const EMPTY_START_FORM = { todaysTask: "", blocker: "", endGoal: "" };
 const EMPTY_END_FORM = { todaysTask: "", blocker: "", progress: "" };
@@ -44,10 +45,14 @@ function EmployeeDashboard() {
   const [listError, setListError] = useState("");
   const [leaveBalance, setLeaveBalance] = useState(null);
   const [weeklyOff, setWeeklyOff] = useState(null);
+  const [joiningDate, setJoiningDate] = useState(null);
 
   useEffect(() => {
     apiFetch("/auth/me")
-      .then((data) => setWeeklyOff(data.user.weeklyOff ?? null))
+      .then((data) => {
+        setWeeklyOff(data.user.weeklyOff ?? null);
+        setJoiningDate(data.user.joiningDate ?? null);
+      })
       .catch(() => setWeeklyOff(null));
   }, []);
 
@@ -91,7 +96,7 @@ function EmployeeDashboard() {
           }
         }
         for (const a of attendanceRes.attendance) {
-          map[toDateKey(a.date)] = { type: ATTENDANCE_TYPE[a.status] ?? "present", label: a.status };
+          map[toDateKey(a.date)] = { type: ATTENDANCE_TYPE[a.status] ?? "present", label: ATTENDANCE_LABEL[a.status] ?? a.status };
         }
         setEntriesByDate(map);
       })
@@ -251,6 +256,8 @@ function EmployeeDashboard() {
                   <p className="mt-1 text-sm text-slate-600">
                     Marked <span className="font-medium text-red-700">Absent</span> today by Admin — no work update needed.
                   </p>
+                ) : todayAttendance === "WeekOff" ? (
+                  <p className="mt-1 text-sm text-slate-600">Today is your week off — no work update needed.</p>
                 ) : todayAttendance === "Leave" ? (
                   <p className="mt-1 text-sm text-slate-600">You&apos;re on approved leave today — no work update needed.</p>
                 ) : (
@@ -324,11 +331,11 @@ function EmployeeDashboard() {
                   {canUse("salary") && mySalaryLastMonth && (
                     <StatTile
                       label="Last month's salary"
-                      value={currency(mySalaryLastMonth.salaryPayable)}
+                      value={mySalaryLastMonth.credited ? "Credited" : "Not credited"}
                       sub={
-                        mySalaryLastMonth.credited
-                          ? `Credited ${formatDateDMY(mySalaryLastMonth.creditedDate)}`
-                          : `${MONTH_NAMES[lastMonth.month - 1]} ${lastMonth.year} — not yet credited`
+                        mySalaryLastMonth.credited && mySalaryLastMonth.creditedDate
+                          ? `${MONTH_NAMES[lastMonth.month - 1]} ${lastMonth.year} — ${formatDateDMY(mySalaryLastMonth.creditedDate)}`
+                          : `${MONTH_NAMES[lastMonth.month - 1]} ${lastMonth.year}`
                       }
                     />
                   )}
@@ -400,6 +407,7 @@ function EmployeeDashboard() {
                 onNext={nextMonth}
                 entriesByDate={entriesByDate}
                 weeklyOffDay={weeklyOff}
+                joiningDate={joiningDate}
                 legend={[
                   { type: "holiday", label: "Holiday" },
                   ...(canUse("notices") ? [{ type: "notice", label: "Notice / Meeting" }] : []),

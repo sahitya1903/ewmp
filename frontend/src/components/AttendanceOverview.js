@@ -40,7 +40,8 @@ export default function AttendanceOverview() {
         // Present is only counted from an actual record — marked by an admin, or
         // created automatically when the employee submits today's work update.
         // Anyone with no record yet today falls in here, not silently into Present.
-        setNoUpdateToday(Math.max(total - present - absent - onLeave, 0));
+        const onWeekOff = todaysRecords.filter((a) => a.status === "WeekOff").length;
+        setNoUpdateToday(Math.max(total - present - absent - onLeave - onWeekOff, 0));
       })
       .catch((err) => setError(err.message));
   }, []);

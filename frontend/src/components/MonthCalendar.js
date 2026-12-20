@@ -50,8 +50,11 @@ export default function MonthCalendar({
   entriesByDate = {},
   legend,
   weeklyOffDay = null,
+  joiningDate = null,
 }) {
   const weeks = buildMonthGrid(year, month);
+  // Nothing is a weekly off before the person joined.
+  const joinKey = joiningDate ? toDateKey(joiningDate) : null;
   const fullLegend = legend && weeklyOffDay !== null ? [...legend, WEEKLY_OFF_ENTRY] : legend;
 
   return (
@@ -90,7 +93,9 @@ export default function MonthCalendar({
             if (day === null) return <div key={`${wi}-${di}`} />;
             const key = dateKey(year, month, day);
             const isWeeklyOff =
-              weeklyOffDay !== null && new Date(Date.UTC(year, month - 1, day)).getUTCDay() === weeklyOffDay;
+              weeklyOffDay !== null &&
+              (joinKey === null || key >= joinKey) &&
+              new Date(Date.UTC(year, month - 1, day)).getUTCDay() === weeklyOffDay;
             const entry = entriesByDate[key] ?? (isWeeklyOff ? WEEKLY_OFF_ENTRY : undefined);
             return (
               <div

@@ -79,6 +79,17 @@ function toDTO(salary, payment, user) {
   };
 }
 
+function toEmployeeDTO(dto) {
+  return {
+    id: dto.id,
+    user: dto.user,
+    month: dto.month,
+    year: dto.year,
+    credited: dto.credited,
+    creditedDate: dto.creditedDate,
+  };
+}
+
 export async function listSalaries(req, res) {
   const month = Number(req.query.month);
   const year = Number(req.query.year);
@@ -99,7 +110,9 @@ export async function listSalaries(req, res) {
     const payment = await SalaryPayment.findOne({ salary: salary._id })
       .populate("creditedBy", "name role")
       .populate("revisedBy", "name role");
-    salaries.push(toDTO(salary, payment, user));
+    const dto = toDTO(salary, payment, user);
+    // Employees only learn whether their salary was credited — never the amounts.
+    salaries.push(isReviewer ? dto : toEmployeeDTO(dto));
   }
 
   salaries.sort((a, b) => a.user.employeeId.localeCompare(b.user.employeeId));

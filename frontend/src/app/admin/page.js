@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import RoleGuard from "@/components/RoleGuard";
 import AccountMenu from "@/components/AccountMenu";
 import AttendanceOverview from "@/components/AttendanceOverview";
+import EmployeeCalendar from "@/components/EmployeeCalendar";
 import NoticeManager from "@/components/NoticeManager";
 import LeaveRequestsPanel from "@/components/LeaveRequestsPanel";
 import WorkUpdatesPanel from "@/components/WorkUpdatesPanel";
@@ -18,9 +19,7 @@ import { toDateKey } from "@/components/MonthCalendar";
 import { today } from "@/lib/month";
 import { apiFetch } from "@/lib/api";
 
-function AttendanceForm() {
-  const [employees, setEmployees] = useState([]);
-  const [userId, setUserId] = useState("");
+function AttendanceForm({ employees, userId, setUserId, onMarked }) {
   // Defaults to today — the day Admin is almost always marking — and can't go
   // past it, matching the backend's "no future-dated attendance" rule.
   const [date, setDate] = useState(() => toDateKey(today()));
@@ -28,15 +27,6 @@ function AttendanceForm() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    apiFetch("/employees")
-      .then((data) => {
-        setEmployees(data.employees);
-        if (data.employees[0]) setUserId(data.employees[0].id);
-      })
-      .catch((err) => setError(err.message));
-  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -49,6 +39,7 @@ function AttendanceForm() {
         body: JSON.stringify({ userId, date, status }),
       });
       setMessage("Attendance recorded.");
+      onMarked();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -94,6 +85,7 @@ function AttendanceForm() {
           >
             <option value="Present">Present</option>
             <option value="Absent">Absent</option>
+            <option value="WeekOff">Week Off</option>
           </select>
         </div>
       </div>
@@ -113,10 +105,41 @@ function AttendanceForm() {
 }
 
 function Attendance() {
+  const [employees, setEmployees] = useState([]);
+  const [userId, setUserId] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    apiFetch("/employees")
+      .then((data) => {
+        setEmployees(data.employees);
+        if (data.employees[0]) setUserId(data.employees[0].id);
+      })
+      .catch((err) => setLoadError(err.message));
+  }, []);
+
+  const selected = employees.find((e) => e.id === userId);
+
   return (
     <section>
       <h2 className="mb-3 text-sm font-semibold text-slate-900">Mark Attendance</h2>
-      <AttendanceForm />
+      {loadError && <p className="mb-3 text-sm text-red-600">{loadError}</p>}
+      <AttendanceForm
+        employees={employees}
+        userId={userId}
+        setUserId={setUserId}
+        onMarked={() => setRefreshKey((k) => k + 1)}
+      />
+
+      {userId && (
+        <div className="mt-6 max-w-xl">
+          <h2 className="mb-3 text-sm font-semibold text-slate-900">
+            {selected ? `${selected.name}'s calendar` : "Calendar"}
+          </h2>
+          <EmployeeCalendar key={userId} userId={userId} refreshKey={refreshKey} />
+        </div>
+      )}
     </section>
   );
 }
